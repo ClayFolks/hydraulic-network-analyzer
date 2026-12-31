@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- Made by Farbod Yekta. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hydraulic Pipe Network &amp; Water-Hammer Analyzer · ClayFolks</title>
+  <meta name="description" content="Civil and mechanical fluid-mechanics studio: looped pipe networks solved by Hardy-Cross, Darcy-Weisbach friction, pump curves and Joukowsky water-hammer surge.">
+  <meta name="theme-color" content="#070b12">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <style>:root { --accent: #4aa8e0; --accent-2: #a3d8f7; }</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" class="brand-icon">
+      <div>
+        <p class="eyebrow">ClayFolks · Municipal Hydraulics &amp; Transient Flow Laboratory</p>
+        <h1>Hydraulic Pipe Network &amp; Water-Hammer Analyzer</h1>
+      </div>
+    </div>
+    <div id="pro-slot" class="pro-slot"></div>
+  </header>
+
+  <main class="layout">
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2>Looped Municipal Distribution Network</h2><p class="muted">Hardy-Cross loop corrections · Darcy–Weisbach friction with Swamee–Jain f · node colour = pressure head</p></div>
+          <div class="seg" id="heat"><button type="button" data-heat="pressure" class="active">Pressure Head</button><button type="button" data-heat="velocity">Velocity</button></div>
+        </div>
+        <canvas id="network" class="plot" aria-label="Pipe network with flow and pressure heatmap"></canvas>
+        <div class="readout six">
+          <div><span>Hardy-Cross iterations</span><strong id="r-iter">—</strong></div>
+          <div><span>Total demand</span><strong id="r-demand">—</strong></div>
+          <div><span>Minimum pressure head</span><strong id="r-minp">—</strong></div>
+          <div><span>Maximum velocity</span><strong id="r-maxv">—</strong></div>
+          <div><span>Pump flow</span><strong id="r-pumpq">—</strong></div>
+          <div><span>Pump head</span><strong id="r-pumph">—</strong></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><div><h2>Pipe Schedule &amp; Pump Curve</h2><p class="muted">Solved flows, velocities, Reynolds number and friction head loss per pipe</p></div></div>
+        <div class="plots2" style="grid-template-columns: minmax(0,1.3fr) minmax(0,0.7fr)">
+          <div style="overflow-x:auto"><table class="data" id="pipes"><thead><tr><th>Pipe</th><th>Q (L/s)</th><th>V (m/s)</th><th>Re</th><th>f</th><th>h<sub>f</sub> (m)</th></tr></thead><tbody></tbody></table></div>
+          <div><p class="plot-title">Pump curve &amp; operating point</p><canvas id="pump" class="plot" height="250"></canvas></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><div><h2>Water-Hammer Surge</h2><p class="muted">Joukowsky head rise ΔH = c·ΔV / g · critical closure time t<sub>c</sub> = 2L / c · pressure wave travelling between valve and reservoir</p></div></div>
+        <canvas id="surge" class="plot" height="250"></canvas>
+        <div class="plots2">
+          <div><p class="plot-title">Valve pressure head vs time</p><canvas id="surge-time" class="plot" height="200"></canvas></div>
+          <div>
+            <div class="readout" style="grid-template-columns:1fr 1fr">
+              <div><span>Wave speed c</span><strong id="r-c">—</strong></div>
+              <div><span>Pipe period 2L/c</span><strong id="r-period">—</strong></div>
+              <div><span>Joukowsky rise</span><strong id="r-jouk">—</strong></div>
+              <div><span>Surge pressure</span><strong id="r-surge">—</strong></div>
+            </div>
+            <p class="note" id="closure-note"></p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Network Loading</h2>
+        <label class="slider"><span>Demand multiplier</span><output id="dem-out">1.00×</output><input type="range" id="dem" min="0.3" max="2.5" step="0.05" value="1"></label>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="pumpon" checked> Booster pump on reservoir main P1</label>
+        <label class="slider"><span>Pump shutoff head (m)</span><output id="ph-out">18</output><input type="range" id="ph" min="0" max="45" step="1" value="18"></label>
+        <label class="slider"><span>Pipe roughness ε (mm)</span><output id="rough-out">0.26</output><input type="range" id="rough" min="0.01" max="3" step="0.01" value="0.26"></label>
+        <label class="slider"><span>Reservoir head (m)</span><output id="res-out">62</output><input type="range" id="res" min="30" max="100" step="1" value="62"></label>
+      </section>
+
+      <section class="panel">
+        <h2>Water-Hammer Parameters</h2>
+        <label>Pipe material<select id="mat"></select></label>
+        <label class="slider"><span>Pipe diameter D (mm)</span><output id="sd-out">300</output><input type="range" id="sd" min="80" max="1200" step="10" value="300"></label>
+        <label class="slider"><span>Wall thickness e (mm)</span><output id="sw-out">8.0</output><input type="range" id="sw" min="3" max="30" step="0.5" value="8"></label>
+        <label class="slider"><span>Pipe length L (m)</span><output id="sl-out">800</output><input type="range" id="sl" min="100" max="3000" step="50" value="800"></label>
+        <label class="slider"><span>Initial velocity V₀ (m/s)</span><output id="sv-out">1.50</output><input type="range" id="sv" min="0.2" max="4" step="0.05" value="1.5"></label>
+        <label class="slider"><span>Valve closure time (s)</span><output id="st-out">0.50</output><input type="range" id="st" min="0.05" max="20" step="0.05" value="0.5"></label>
+        <label class="slider"><span>Static head at valve (m)</span><output id="sh-out">45</output><input type="range" id="sh" min="10" max="120" step="1" value="45"></label>
+      </section>
+
+      <section class="panel">
+        <h2>Network Data</h2>
+        <p class="muted">Node and pipe inventory from the SQLite municipal schema (<code>sql/municipal_network.sql</code>).</p>
+        <table class="data" id="nodes"><thead><tr><th>Node</th><th>Elev. (m)</th><th>Demand (L/s)</th><th>Pressure (m)</th></tr></thead><tbody></tbody></table>
+      </section>
+
+      <section class="panel pro-block" data-pro>
+        <div class="pro-head"><h2>Hydraulic Report Export</h2><span class="pro-tag">PRO</span></div>
+        <p class="muted">Export network results, pipe schedule and surge analysis.</p>
+        <div class="row">
+          <button type="button" class="btn" id="export-json">Export JSON Report</button>
+          <button type="button" class="btn" id="export-csv">Export CSV Report</button>
+          <button type="button" class="btn small pro-unlock-inline">Unlock Pro</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">Copyright (c) 2026 ClayFolks · Runs offline in your browser · Steady-state and elastic water-hammer estimates for engineering study.</footer>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="license-core.js"></script>
+  <script src="pro-gate.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
